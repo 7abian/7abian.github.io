@@ -632,22 +632,30 @@ aside { display: flex; flex-direction: column; gap: 1.5rem; }
 }
 
 .post-content h2:first-child { margin-top: 0; }
-.post-content h3 { font-size: 1.1rem; font-weight: 600; margin: 1.6rem 0 0.75rem; color: rgba(240, 237, 232, 0.9); }
+.post-content h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 1.6rem 0 0.75rem;
+  padding-left: 0.7rem;
+  border-left: 3px solid var(--accent);
+  line-height: 1.4;
+  color: rgba(240, 237, 232, 0.9);
+}
 .post-content p { color: rgba(240, 237, 232, 0.78); line-height: 1.85; margin-bottom: 1.2rem; font-size: 1rem; }
 .post-content ul, .post-content ol { color: rgba(240, 237, 232, 0.78); padding-left: 1.6rem; margin-bottom: 1.2rem; }
 .post-content li { margin-bottom: 0.45rem; line-height: 1.75; }
-.post-content strong { color: var(--text); font-weight: 600; }
+.post-content strong { color: var(--accent); font-weight: 600; }
 .post-content em { font-style: italic; }
 .post-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .post-content blockquote {
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-left: 3px solid var(--accent);
-  padding: 0.8rem 1.2rem;
-  background: rgba(224, 123, 88, 0.08);
-  border-radius: 0 8px 8px 0;
-  margin: 1.2rem 0;
-  color: rgba(240, 237, 232, 0.75);
-  font-style: italic;
+  padding: 0.9rem 1.2rem;
+  background: rgba(10, 8, 26, 0.55);
+  border-radius: 10px;
+  margin: 1.4rem 0;
+  color: rgba(240, 237, 232, 0.8);
 }
 
 .post-content hr { border: none; border-top: 1px solid rgba(255, 255, 255, 0.1); margin: 2rem 0; }
@@ -659,10 +667,10 @@ aside { display: flex; flex-direction: column; gap: 1.5rem; }
 .post-content tr:last-child td { border-bottom: none; }
 
 /* ── POST: Callout boxes ── */
-.warning-box { background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.3); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.4rem 0; color: rgba(240, 237, 232, 0.85); font-size: 0.95rem; line-height: 1.75; }
+.warning-box { background: rgba(10, 8, 26, 0.55); border: 1px solid rgba(255, 255, 255, 0.1); border-left: 3px solid rgba(234, 179, 8, 0.8); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.4rem 0; color: rgba(240, 237, 232, 0.85); font-size: 0.95rem; line-height: 1.75; }
 .warning-box strong { color: #fde047; }
 
-.tip-box { background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.4rem 0; color: rgba(240, 237, 232, 0.85); font-size: 0.95rem; line-height: 1.75; }
+.tip-box { background: rgba(10, 8, 26, 0.55); border: 1px solid rgba(255, 255, 255, 0.1); border-left: 3px solid rgba(99, 102, 241, 0.8); border-radius: 10px; padding: 1rem 1.2rem; margin: 1.4rem 0; color: rgba(240, 237, 232, 0.85); font-size: 0.95rem; line-height: 1.75; }
 .tip-box strong { color: #a5b4fc; }
 
 .post-content pre {
