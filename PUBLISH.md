@@ -1,21 +1,38 @@
 # 文章发布流程
 
-## 本地创建文章
+## 首次准备
 
-1. 用脚本生成文章骨架：
+```bash
+npm install
+```
+
+## 新建文章
+
+1. 用脚本生成 Markdown 骨架：
 ```bash
 node tools/new-post.js "我的新文章" "技术"
 ```
 
-2. 编辑生成的 `post-N.html`，填入正文内容。
+2. 编辑生成的 `content/<时间戳>.md`。开头是 front matter：
 
-3. 在 `posts.json` 里加一条元信息（标题、日期、标签、摘录），按日期顺序插入：
-```json
-{ "file": "post-N.html", "title": "我的新文章", "date": "2026-12-07", "tag": "技术", "excerpt": "文章摘要..." }
+```yaml
+---
+title: 我的新文章
+date: 2026-12-07
+tag: 技术
+file: post-1785....html
+excerpt: 文章摘要（可留空，构建时自动从正文第一段提取）
+---
+
+正文用 Markdown 编写。
 ```
-> `excerpt` 可留空 `""`，`tools/build.js` 会自动从正文第一段提取。
 
-4. 运行构建脚本，自动更新首页卡片、近期文章、RSS、sitemap：
+- 支持 LaTeX 公式：行内 `\( ... \)`，独立公式 `\[ ... \]`
+- 不要把标题写成 `# 一级标题`，标题由模板统一生成
+- `file` 决定输出的文章文件名，保持默认即可
+
+3. 运行构建，自动生成文章页、prev/next 导航、首页卡片、`posts.json`、RSS、sitemap：
+
 ```bash
 node tools/build.js
 ```
@@ -23,30 +40,22 @@ node tools/build.js
 ## 发布到 GitHub Pages
 
 ```bash
-# 1. 配置 Git（首次）
-git config user.name "MRNOKK"
-git config user.email "your-email@example.com"
-
-# 2. 提交更改
 git add .
 git commit -m "Add new post: 文章标题"
-
-# 3. 推送到 GitHub
 git push origin main
 ```
 
-推送后，GitHub Actions 会自动部署，约 1-2 分钟后生效。
+推送后 GitHub Actions 会执行 `npm ci` + 构建并部署，约 1-2 分钟后生效。
 
 ## 更新现有文章
 
-1. 直接编辑对应的 `post-N.html` 文件
-2. 若标题/日期/标签/摘要变了，同步改 `posts.json` 里的对应条目
-3. 运行 `node tools/build.js`（会重新生成首页卡片、RSS、sitemap）
-4. 保存后执行上述发布流程
+- **Markdown 文章**：编辑 `content/<...>.md` → `node tools/build.js` → 提交推送
+- **旧 HTML 文章**：直接编辑 `post-*.html`；若标题/日期/标签/摘要有变化，同步修改 `posts.json` 后运行构建
+
+> 每篇文章的「上一篇 / 下一篇」由构建脚本按日期顺序自动生成，不要再手动修改。
 
 ## 快速发布命令
 
 ```bash
 node tools/build.js && git add . && git commit -m "Update blog" && git push
 ```
-

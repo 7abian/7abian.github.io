@@ -25,11 +25,16 @@
 
 ## 文章管理
 
-使用 `tools/new-post.js` 脚本快速创建新文章：
+新文章使用 Markdown 编写（支持 LaTeX 公式），构建脚本会生成文章页、导航、首页、RSS 和 sitemap：
 
 ```bash
+npm install
 node tools/new-post.js "文章标题" "标签"
+# 编辑 content/<时间戳>.md
+node tools/build.js
 ```
+
+详见 [PUBLISH.md](PUBLISH.md)。
 
 ## 技术栈
 

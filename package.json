@@ -1,0 +1,12 @@
+{
+  "name": "mrnokk-blog",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.js",
+    "new": "node tools/new-post.js"
+  },
+  "devDependencies": {
+    "katex": "^0.16.22",
+    "marked": "^15.0.12"
+  }
+}

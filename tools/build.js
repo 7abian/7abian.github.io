@@ -1,12 +1,32 @@
 #!/usr/bin/env node
-// 从 posts.json 重新生成：index.html 文章卡片、近期文章、rss.xml、sitemap.xml
+// 从 posts.json + content/*.md 生成站点：
+// Markdown 渲染、文章页、prev/next 导航、首页卡片、近期文章、rss.xml、sitemap.xml
 // 用法：node tools/build.js
 const fs = require('fs');
 const path = require('path');
 
+let marked, katex;
+try {
+  ({ marked } = require('marked'));
+  katex = require('katex');
+} catch (e) {
+  console.error('❌ 缺少构建依赖，请先在项目根目录运行：npm install');
+  process.exit(1);
+}
+
 const ROOT = path.join(__dirname, '..');
+const CONTENT_DIR = path.join(ROOT, 'content');
 const BASE = 'https://7abian.github.io';
 const RECENT_COUNT = 3;
+
+const KATEX_CSS = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'katex', 'package.json'), 'utf8'));
+    return `https://cdn.jsdelivr.net/npm/katex@${pkg.version}/dist/katex.min.css`;
+  } catch (e) {
+    return 'https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css';
+  }
+})();
 
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -25,23 +45,232 @@ function getExcerpt(p) {
   try {
     const html = fs.readFileSync(path.join(ROOT, p.file), 'utf8');
     const m = html.match(/<div class="post-content">\s*(?:<h2>.*?<\/h2>\s*)?(?:<h3>.*?<\/h3>\s*)?<p>([\s\S]*?)<\/p>/);
-    if (m) {
-      let ex = m[1].replace(/<[^>]+>/g, '').trim();
-      if (ex.length > 100) ex = ex.slice(0, 100).replace(/[，。、,.; ]+$/, '') + '…';
-      return ex;
-    }
+    if (m) return excerptFromHtml(m[1]);
   } catch (e) {}
   return '';
 }
 
-const posts = JSON.parse(fs.readFileSync(path.join(ROOT, 'posts.json'), 'utf8'));
+function excerptFromHtml(html) {
+  let text = html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  if (text.length > 100) text = text.slice(0, 100).replace(/[，。、,.; ]+$/, '') + '…';
+  return text;
+}
+
+// ── Markdown ──
+// 先把 LaTeX 公式抽成占位符（避免 marked 转义反斜杠），渲染后再交给 KaTeX
+function renderMarkdown(md) {
+  const math = [];
+  const protectMath = (tex, display) => {
+    const token = `@@MATH${math.length}@@`;
+    math.push({ tex, display });
+    return token;
+  };
+
+  // 代码块/行内代码原样保留
+  const parts = md.split(/(```[\s\S]*?```|`[^`\n]*`)/g);
+  const protectedMd = parts.map((part, i) => {
+    if (i % 2 === 1) return part;
+    let s = part.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => protectMath(tex, true));
+    s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => protectMath(tex, false));
+    return s;
+  }).join('');
+
+  let html = marked.parse(protectedMd, { gfm: true });
+  html = html.replace(/@@MATH(\d+)@@/g, (_, i) => {
+    const { tex, display } = math[Number(i)];
+    return katex.renderToString(tex.trim(), { displayMode: display, throwOnError: false });
+  });
+  return { html, usedMath: math.length > 0 };
+}
+
+function readMarkdownPosts() {
+  if (!fs.existsSync(CONTENT_DIR)) return [];
+  return fs.readdirSync(CONTENT_DIR).filter(f => /\.md$/i.test(f)).map(name => {
+    const raw = fs.readFileSync(path.join(CONTENT_DIR, name), 'utf8');
+    const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+    if (!m) throw new Error(`content/${name} 缺少 front matter（--- 开头）`);
+    const data = {};
+    for (const line of m[1].split(/\r?\n/)) {
+      const i = line.indexOf(':');
+      if (i === -1) continue;
+      const key = line.slice(0, i).trim();
+      let val = line.slice(i + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      data[key] = val;
+    }
+    for (const req of ['title', 'date']) {
+      if (!data[req]) throw new Error(`content/${name} 缺少 ${req}`);
+    }
+    const file = path.basename(data.file || `post-${name.replace(/\.md$/i, '')}.html`);
+    return {
+      body: m[2],
+      entry: {
+        file,
+        title: data.title,
+        date: data.date,
+        tag: data.tag || '技术',
+        excerpt: data.excerpt || ''
+      }
+    };
+  });
+}
+
+// ── 文章页模板 ──
+function postPage(p, body, usedMath) {
+  const desc = `${p.title} — MRNOKK's Blog ${p.tag}文章`;
+  const url = `${BASE}/${p.file}`;
+  const pagePath = p.file.replace(/\.html$/i, '');
+  const chars = body.replace(/<[^>]+>/g, '').replace(/\s+/g, '').length;
+  const minutes = Math.max(1, Math.round(chars / 400));
+  const ld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: p.title,
+    description: desc,
+    datePublished: p.date,
+    dateModified: p.date,
+    author: { '@type': 'Person', name: 'MRNOKK' },
+    publisher: { '@type': 'Person', name: 'MRNOKK' },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url }
+  });
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(p.title + " · MRNOKK's Blog")}">
+<meta property="og:description" content="${esc(p.title + ' — 阅读' + p.tag + '文章，分享成长。')}">
+<meta property="og:type" content="article">
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<title>${esc(p.title + " · MRNOKK's Blog")}</title>
+<link rel="stylesheet" href="styles.css">
+${usedMath ? `<link rel="stylesheet" href="${KATEX_CSS}">\n` : ''}<meta property="og:url" content="${esc(url)}">
+<meta property="og:image" content="${BASE}/images/avatar02.jpg">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="${esc(url)}">
+<script type="application/ld+json">${ld}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<script src="pwa.js" defer></script>
+</head>
+<body>
+<div class="progress-bar" id="progress" aria-hidden="true"></div>
+<div class="bg-wrap" aria-hidden="true">
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+<div class="bg-orb orb-3"></div>
+</div>
+<header>
+<div class="nav-container">
+<div class="header-left">
+<a href="index.html" class="back-btn">← 返回首页</a>
+</div>
+<a href="index.html" class="logo">
+<img src="images/avatar02.webp" alt="MRNOKK" class="avatar">
+<span>MRNOKK's Blog</span>
+</a>
+</div>
+</header>
+<div class="post-wrap">
+<div class="post-hero">
+<div class="post-tag">${esc(p.tag)}</div>
+<h1>${esc(p.title)}</h1>
+<div class="post-info">
+<span>${esc(p.date)}</span>
+<span>阅读约 ${minutes} 分钟</span>
+<span id="article-views">阅读 -- 次</span>
+</div>
+</div>
+<div class="post-content">
+${body}
+</div>
+<nav class="post-nav" aria-label="文章导航"></nav>
+<div id="comment-section" data-blog-comments data-page-path="${esc(pagePath)}"></div>
+</div>
+<footer>
+<p>&copy; 2026 MRNOKK's Blog. 用心记录，分享成长。</p>
+</footer>
+<script src="comments.js"></script>
+<script src="utils.js"></script>
+</body>
+</html>
+`;
+}
+
+function renderNav(prev, next) {
+  const prevHtml = prev
+    ? `<a href="${esc(prev.file)}">
+      <span class="nav-label">← 上一篇</span>
+      <span class="nav-title">${esc(prev.title)}</span>
+    </a>`
+    : '<div class="placeholder"></div>';
+  const nextHtml = next
+    ? `<a href="${esc(next.file)}" class="next-link">
+  <span class="nav-label">下一篇 →</span>
+  <span class="nav-title">${esc(next.title)}</span>
+  </a>`
+    : '<div class="placeholder"></div>';
+  return `<nav class="post-nav" aria-label="文章导航">
+${prevHtml}
+${nextHtml}
+</nav>`;
+}
+
+function applyNav(posts) {
+  posts.forEach((p, i) => {
+    const file = path.join(ROOT, p.file);
+    if (!fs.existsSync(file)) return;
+    const re = /<nav class="post-nav" aria-label="文章导航">[\s\S]*?<\/nav>/;
+    let html = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    if (!re.test(html)) {
+      console.warn(`⚠ 警告：${p.file} 中未找到 post-nav 标记，跳过导航生成`);
+      return;
+    }
+    html = html.replace(re, renderNav(posts[i - 1], posts[i + 1]));
+    fs.writeFileSync(file, html);
+  });
+}
+
+// ── 主流程 ──
+const mdPosts = readMarkdownPosts();
+const mdFiles = new Set(mdPosts.map(x => x.entry.file));
+let legacy = [];
+try {
+  legacy = JSON.parse(fs.readFileSync(path.join(ROOT, 'posts.json'), 'utf8'));
+} catch (e) {
+  console.warn('⚠ 无法读取 posts.json，将从 content 重建');
+}
+
+const posts = [
+  ...mdPosts.map(x => ({ ...x.entry, _md: x.body })),
+  ...legacy.filter(p => !mdFiles.has(p.file))
+];
+
+// 渲染 Markdown 文章
+for (const p of posts) {
+  if (!p._md) continue;
+  const { html, usedMath } = renderMarkdown(p._md);
+  if (!p.excerpt) p.excerpt = excerptFromHtml(html);
+  fs.writeFileSync(path.join(ROOT, p.file), postPage(p, html, usedMath));
+}
+
 posts.sort((a, b) => b.date.localeCompare(a.date));
 
 for (const p of posts) {
   if (!fs.existsSync(path.join(ROOT, p.file))) {
-    console.warn(`⚠ 警告：文章文件 ${p.file} 不存在，请检查 posts.json`);
+    console.warn(`⚠ 警告：文章文件 ${p.file} 不存在，请检查 posts.json / content`);
   }
 }
+
+// 写回 posts.json（去掉临时字段）
+const meta = posts.map(({ file, title, date, tag, excerpt }) => ({ file, title, date, tag, excerpt }));
+fs.writeFileSync(path.join(ROOT, 'posts.json'), JSON.stringify(meta, null, 2) + '\n');
+
+// 生成 prev/next 导航
+applyNav(posts);
 
 // ── 1. 生成文章卡片 ──
 const cards = posts.map(p => `    <article onclick="location.href='${esc(p.file)}'">
@@ -68,6 +297,7 @@ fs.writeFileSync(indexFile, index);
 const rssItems = posts.map(p => `  <item>
     <title>${esc(p.title)}</title>
     <link>${BASE}/${esc(p.file)}</link>
+    <guid>${BASE}/${esc(p.file)}</guid>
     <pubDate>${pubdate(p.date)}</pubDate>
     <description>${esc(getExcerpt(p))}</description>
     <category>${esc(p.tag)}</category>
@@ -107,7 +337,7 @@ ${urls.map(u => `  <url>
 `;
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), sitemap);
 
-console.log(`✅ build 完成：${posts.length} 篇文章 → 首页卡片 + 近期文章 + rss.xml + sitemap.xml 已更新`);
+console.log(`✅ build 完成：${posts.length} 篇文章（${mdPosts.length} 篇来自 Markdown）→ 文章页 + 导航 + 首页卡片 + 近期文章 + rss.xml + sitemap.xml 已更新`);
 
 function replaceBetween(html, startTag, endTag, content) {
   const start = `<!-- ${startTag} -->`;
