@@ -42,10 +42,6 @@ const template = `<!DOCTYPE html>
   <div class="nav-container">
     <div class="header-left">
       <a href="index.html" class="back-btn">← 返回首页</a>
-      <div class="admin-only">
-        <a href="admin.html?edit=${filename}" class="back-btn">✏️ 编辑</a>
-        <a href="#" onclick="deletePost('${filename}');return false" class="back-btn">🗑️ 删除</a>
-      </div>
     </div>
     <a href="index.html" class="logo">
       <img src="images/avatar02.jpg" alt="MRNOKK" class="avatar">
