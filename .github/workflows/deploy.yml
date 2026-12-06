@@ -16,7 +16,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v4
+      - name: Stage site files
+        run: |
+          mkdir -p _site
+          rsync -a \
+            --exclude='.git/' --exclude='.github/' --exclude='.claude/' \
+            --exclude='skills/' --exclude='tools/' --exclude='content/' \
+            --exclude='node_modules/' --exclude='_site/' \
+            --exclude='*.md' --exclude='*.sql' \
+            --exclude='package.json' --exclude='package-lock.json' \
+            --exclude='project*.config.json' --exclude='render.yaml' \
+            --exclude='.gitignore' \
+            --exclude='chat-server/src/' --exclude='chat-server/package.json' \
+            --exclude='chat-server/tsconfig.json' --exclude='chat-server/.gitignore' \
+            ./ _site/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
       - uses: actions/deploy-pages@v4

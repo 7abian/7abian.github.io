@@ -33,7 +33,7 @@
     <title>AI渗透测试：重塑攻防格局与职业未来</title>
     <link>https://7abian.github.io/post-1783877969799.html</link>
     <pubDate>Sun, 12 Jul 2026 00:00:00 +0800</pubDate>
-    <description></description>
+    <description>过去两年，大语言模型和自主智能体技术的爆发式演进，正以前所未有的力度颠覆网络安全行业。当 AI 不仅能做渗透测试、而且做得越来越快越来越深时，渗透测试工程师的工作前景在哪里？</description>
     <category>网络安全</category>
   </item>
   <item>
@@ -83,13 +83,13 @@
     <link>https://7abian.github.io/post-5.html</link>
     <pubDate>Sat, 09 May 2026 00:00:00 +0800</pubDate>
     <description>在渗透测试的完整杀伤链中，漏洞扫描常被误解为仅需点击&quot;开始扫描&quot;的机械化动作。实际上，高质量的扫描结果直接决定了后续漏洞利用的成败。要完成一次精准的漏洞扫描，渗透测试工程师必须跳出工具界面，掌握分阶段…</description>
-    <category>安全</category>
+    <category>网络安全</category>
   </item>
   <item>
     <title>漏洞扫描的基础知识</title>
     <link>https://7abian.github.io/post-2.html</link>
     <pubDate>Fri, 08 May 2026 00:00:00 +0800</pubDate>
-    <description></description>
+    <description>漏洞扫描是网络安全工作中的核心技能之一。在进行任何安全评估或渗透测试之前，了解目标的攻击面是第一步。本文将系统介绍漏洞扫描的基本概念、常用工具和工作流程。</description>
     <category>网络安全</category>
   </item>
   <item>
