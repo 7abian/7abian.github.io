@@ -16,7 +16,7 @@
   }
 })();
 
-// ── 阅读统计：仅页面可见时计时；停留满 2 分钟计一次阅读；离开时上报阅读时长 ──
+// ── 阅读统计：仅页面可见时计时；停留满 10 秒计一次阅读；离开后重新进入重新计时 ──
 (() => {
   if (!document.querySelector('.post-content')) return;
 
@@ -25,12 +25,14 @@
   const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
   const path = window.location.pathname.split('/').pop() || 'index.html';
   const MAX_SECONDS = 3600; // 单次页面停留最多计入 1 小时，避免挂机刷时长
-  const READ_THRESHOLD = 120; // 停留满 2 分钟计一次阅读
+  const READ_THRESHOLD = 10; // 停留满 10 秒计一次阅读
 
   let activeSince = document.visibilityState === 'visible' ? Date.now() : null;
   let totalMs = 0;
   let sentSeconds = 0;
   let readCounted = false;
+  let readBaseline = 0; // 本轮阅读计时的起点（秒）
+  let readTimer = null;
 
   const activeSeconds = () =>
     Math.floor((totalMs + (activeSince !== null ? Date.now() - activeSince : 0)) / 1000);
@@ -40,12 +42,26 @@
       totalMs += Date.now() - activeSince;
       activeSince = null;
     }
+    clearTimeout(readTimer);
+    readTimer = null;
   };
 
   const resume = () => {
     if (activeSince === null && document.visibilityState === 'visible') {
       activeSince = Date.now();
     }
+  };
+
+  // 到达 10 秒时立即计数；计数后本轮不再重复
+  const scheduleRead = () => {
+    clearTimeout(readTimer);
+    if (readCounted || document.visibilityState !== 'visible') return;
+    const remaining = READ_THRESHOLD - (activeSeconds() - readBaseline);
+    readTimer = setTimeout(() => {
+      if (readCounted || document.visibilityState !== 'visible') return;
+      if (activeSeconds() - readBaseline >= READ_THRESHOLD) recordRead();
+      else scheduleRead();
+    }, Math.max(0, remaining) * 1000 + 50);
   };
 
   const flush = () => {
@@ -59,7 +75,7 @@
         keepalive: true
       }).catch(() => {});
     }
-    if (!readCounted && activeSeconds() >= READ_THRESHOLD) recordRead();
+    if (!readCounted && activeSeconds() - readBaseline >= READ_THRESHOLD) recordRead();
   };
 
   const recordRead = () => {
@@ -92,12 +108,18 @@
   };
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') resume();
+    if (document.visibilityState === 'visible') { resume(); scheduleRead(); }
     else { pause(); flush(); }
   });
   window.addEventListener('pagehide', () => { pause(); flush(); });
-  window.addEventListener('pageshow', () => resume());
+  window.addEventListener('pageshow', e => {
+    // 从 bfcache 返回（退出文章后重新进入）：重置本轮计数，重新计时 10 秒
+    if (e.persisted) { readCounted = false; readBaseline = activeSeconds(); }
+    resume();
+    scheduleRead();
+  });
   setInterval(flush, 60000);
+  scheduleRead();
   showReadCount();
 
   const formatDuration = s => {

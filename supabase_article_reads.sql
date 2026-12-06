@@ -1,4 +1,4 @@
--- 文章阅读次数统计：单次停留满 2 分钟计一次阅读
+-- 文章阅读次数统计：单次停留满 10 秒计一次阅读；退出后重新进入重新计时
 -- 用法：在 Supabase 项目的 SQL Editor 中粘贴并运行本文件（可重复运行）
 
 create table if not exists article_reads (
