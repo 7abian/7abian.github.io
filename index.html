@@ -8,6 +8,7 @@
 <meta property="og:description" content="记录学习、生活与思考的点滴 — 关于代码、安全与日常。网络安全爱好者、全栈开发者、终身学习者。">
 <meta property="og:type" content="website">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/icon-192.png">
 <link rel="alternate" type="application/rss+xml" title="MRNOKK's Blog RSS" href="rss.xml">
 <title>MRNOKK's Blog</title>
 <link rel="stylesheet" href="styles.css">
@@ -20,6 +21,8 @@
 <script src="pwa.js" defer></script>
 </head>
 <body>
+
+<a class="skip-link" href="#posts">跳到文章列表</a>
 
 <!-- Background -->
 <div class="bg-wrap" aria-hidden="true">
@@ -380,9 +383,21 @@
   function filterArticles() {
     currentPage = 1;
     updatePagination();
+    const q = searchInput.value.trim();
+    const url = new URL(location.href);
+    if (q) url.searchParams.set('q', q);
+    else url.searchParams.delete('q');
+    history.replaceState(null, '', url);
   }
 
-  updatePagination();
+  const initialQuery = new URLSearchParams(location.search).get('q');
+  if (initialQuery) {
+    searchInput.value = initialQuery;
+    searchClear.classList.add('visible');
+    filterArticles();
+  } else {
+    updatePagination();
+  }
 
   document.querySelectorAll('.tags-cloud span').forEach(span => {
     span.setAttribute('role', 'button');

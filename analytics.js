@@ -19,23 +19,38 @@ class Analytics {
   async loadReadingStats() {
     const empty = { reads: {}, times: {}, readTotal: 0, timeTotal: 0 };
     try {
-      const [readsResp, timesResp] = await Promise.all([
+      const [readsResp, statsResp] = await Promise.all([
         fetch(`${SUPABASE_URL}/rest/v1/article_reads?select=path`, { headers: analyticsHeaders() }),
-        fetch(`${SUPABASE_URL}/rest/v1/reading_time?select=path,seconds`, { headers: analyticsHeaders() })
+        fetch(`${SUPABASE_URL}/rest/v1/rpc/get_reading_stats`, {
+          method: 'POST',
+          headers: analyticsHeaders({ 'Content-Type': 'application/json' }),
+          body: '{}'
+        })
       ]);
       const reads = readsResp.ok ? await readsResp.json() : [];
-      const times = timesResp.ok ? await timesResp.json() : [];
 
       const readMap = {};
       reads.forEach(r => { readMap[r.path] = (readMap[r.path] || 0) + 1; });
 
       const timeMap = {};
       let timeTotal = 0;
-      times.forEach(t => {
-        const s = Number(t.seconds) || 0;
-        timeMap[t.path] = (timeMap[t.path] || 0) + s;
-        timeTotal += s;
-      });
+
+      if (statsResp.ok) {
+        const stats = await statsResp.json();
+        timeTotal = Number(stats.seconds) || 0;
+        (stats.paths || []).forEach(item => {
+          timeMap[item.path] = Number(item.seconds) || 0;
+        });
+      } else {
+        // 归档 SQL 尚未执行时回退到原始表
+        const timesResp = await fetch(`${SUPABASE_URL}/rest/v1/reading_time?select=path,seconds`, { headers: analyticsHeaders() });
+        const times = timesResp.ok ? await timesResp.json() : [];
+        times.forEach(t => {
+          const s = Number(t.seconds) || 0;
+          timeMap[t.path] = (timeMap[t.path] || 0) + s;
+          timeTotal += s;
+        });
+      }
 
       this.readStats = { reads: readMap, times: timeMap, readTotal: reads.length, timeTotal };
     } catch (e) {

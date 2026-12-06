@@ -21,23 +21,9 @@ const CONTENT_DIR = path.join(ROOT, 'content');
 const BASE = 'https://7abian.github.io';
 const RECENT_COUNT = 3;
 
-const KATEX_CSS = (() => {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'katex', 'package.json'), 'utf8'));
-    return `https://cdn.jsdelivr.net/npm/katex@${pkg.version}/dist/katex.min.css`;
-  } catch (e) {
-    return 'https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css';
-  }
-})();
-
-const HIGHLIGHT_CSS = (() => {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'highlight.js', 'package.json'), 'utf8'));
-    return `https://cdn.jsdelivr.net/npm/highlight.js@${pkg.version}/styles/github-dark.min.css`;
-  } catch (e) {
-    return 'https://cdn.jsdelivr.net/npm/highlight.js@11.12.0/styles/github-dark.min.css';
-  }
-})();
+// 自托管，离线阅读时公式与代码样式也能正常显示
+const KATEX_CSS = 'assets/katex/katex.min.css';
+const HIGHLIGHT_CSS = 'assets/highlight-github-dark.css';
 
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -210,6 +196,7 @@ function postPage(p, rendered, related) {
 <meta property="og:description" content="${esc(p.title + ' — 阅读' + p.tag + '文章，分享成长。')}">
 <meta property="og:type" content="article">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/icon-192.png">
 <title>${esc(p.title + " · MRNOKK's Blog")}</title>
 <link rel="stylesheet" href="styles.css">
 ${usedMath ? `<link rel="stylesheet" href="${KATEX_CSS}">\n` : ''}${usedCode ? `<link rel="stylesheet" href="${HIGHLIGHT_CSS}">\n` : ''}<meta property="og:url" content="${esc(url)}">
@@ -495,6 +482,7 @@ ${years[year].map(p => `<li><span class="archive-date">${esc(p.date.slice(5))}</
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="MRNOKK's Blog 文章归档 — 按年份浏览全部文章">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/icon-192.png">
 <title>文章归档 · MRNOKK's Blog</title>
 <link rel="stylesheet" href="styles.css">
 <meta property="og:title" content="文章归档 · MRNOKK's Blog">

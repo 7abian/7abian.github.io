@@ -1,4 +1,4 @@
-const CACHE = 'mrnokk-blog-3c59d636b8';
+const CACHE = 'mrnokk-blog-59bc552eec';
 const ASSETS = [
   '/',
   '/index.html',
@@ -9,6 +9,10 @@ const ASSETS = [
   '/analytics.js',
   '/pwa.js',
   '/images/favicon.svg',
+  '/images/icon-192.png',
+  '/images/icon-512.png',
+  '/assets/katex/katex.min.css',
+  '/assets/highlight-github-dark.css',
   '/images/avatar02.webp',
   '/images/avatar02.jpg'
 ];

@@ -933,6 +933,22 @@ aside { display: flex; flex-direction: column; gap: 1.5rem; }
   .hero h1 { font-size: 1.6rem; }
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  padding: 0.6rem 1rem;
+  background: var(--accent);
+  color: #1b1020;
+  border-radius: 0 0 8px 0;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 0;
+}
+
 /* ── POST: TOC / Related ── */
 .post-toc {
   background: var(--glass-bg);

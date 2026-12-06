@@ -27,7 +27,7 @@ jobs:
           mkdir -p _site
           rsync -a \
             --exclude='.git/' --exclude='.github/' --exclude='.claude/' \
-            --exclude='skills/' --exclude='tools/' --exclude='content/' \
+            --exclude='skills/' --exclude='tools/' --exclude='content/' --exclude='supabase/' \
             --exclude='node_modules/' --exclude='_site/' \
             --exclude='*.md' --exclude='*.sql' \
             --exclude='package.json' --exclude='package-lock.json' \

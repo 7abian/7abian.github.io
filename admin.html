@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
 <title>博客数据后台</title>
 <style>
@@ -25,13 +26,32 @@ h1{font-size:2rem;margin-bottom:0.5rem;text-align:center}
 .article-row:hover{background:rgba(255,255,255,0.05)}
 .article-title{flex:1;margin-right:1rem;font-size:0.9rem}
 .article-views{color:var(--accent);font-family:monospace}
+.login-gate{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:linear-gradient(135deg,#0f0c29 0%,#1e1b4b 40%,#2d1b69 70%,#1a0533 100%)}
+.login-card{width:min(360px,100%);background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:16px;padding:2rem;text-align:center}
+.login-card h2{font-size:1.25rem;margin-bottom:0.5rem}
+.login-card p{color:var(--muted);font-size:0.9rem;margin-bottom:1.25rem}
+.login-card input{width:100%;padding:0.7rem 0.9rem;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.08);color:var(--text);font:inherit;outline:none;margin-bottom:0.9rem}
+.login-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(224,123,88,0.16)}
+.login-card button{width:100%;padding:0.7rem;border:0;border-radius:999px;background:linear-gradient(90deg,var(--accent),#f0a184);color:#1b1020;font:inherit;font-weight:700;cursor:pointer}
+.login-error{min-height:1.3rem;color:#fca5a5;font-size:0.85rem;margin-top:0.6rem}
+[hidden]{display:none !important}
 @media (max-width:640px){.stats-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div class="container">
+<div class="login-gate" id="login-gate" hidden>
+<form class="login-card" id="login-form">
+<h2>🔒 后台访问</h2>
+<p>请输入管理密码</p>
+<input type="password" id="admin-password" placeholder="密码" autocomplete="current-password" required>
+<button type="submit">进入</button>
+<div class="login-error" id="login-error" role="status" aria-live="polite"></div>
+</form>
+</div>
+
+<div class="container" id="admin-content" hidden>
 <h1>📊 博客数据后台</h1>
-<p class="subtitle"><a href="index.html">← 返回首页</a></p>
+<p class="subtitle"><a href="index.html">← 返回首页</a> · <a href="#" id="logout">退出</a></p>
 
 <div class="stats-section">
 <h2>访问统计</h2>
@@ -61,18 +81,58 @@ h1{font-size:2rem;margin-bottom:0.5rem;text-align:center}
 
 <script src="analytics.js"></script>
 <script>
-window.onload=function(){
-try{
-if(typeof Analytics==='undefined'){
-console.warn('Analytics 类未定义，analytics.js 可能未加载');
-return;
+const ADMIN_PASS_HASH = 'a914a0e312b7eb28806440c83130d978b4099ed8e2f5f3431251f43dc304f170';
+
+async function sha256(text) {
+  const data = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-window.analytics = new Analytics();
-window.analytics.init();
-}catch(e){
-console.warn('初始化失败:',e.message);
+
+function startAdmin() {
+  document.getElementById('login-gate').hidden = true;
+  document.getElementById('admin-content').hidden = false;
+  try {
+    if (typeof Analytics === 'undefined') {
+      console.warn('Analytics 类未定义，analytics.js 可能未加载');
+      return;
+    }
+    window.analytics = new Analytics();
+    window.analytics.init();
+  } catch (e) {
+    console.warn('初始化失败:', e.message);
+  }
 }
-};
+
+const gate = document.getElementById('login-gate');
+const loginForm = document.getElementById('login-form');
+const passwordInput = document.getElementById('admin-password');
+
+if (sessionStorage.getItem('admin-auth') === '1') {
+  startAdmin();
+} else {
+  gate.hidden = false;
+  passwordInput.focus();
+}
+
+loginForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const hash = await sha256(passwordInput.value);
+  if (hash === ADMIN_PASS_HASH) {
+    sessionStorage.setItem('admin-auth', '1');
+    document.getElementById('login-error').textContent = '';
+    startAdmin();
+  } else {
+    document.getElementById('login-error').textContent = '密码错误';
+    passwordInput.select();
+  }
+});
+
+document.getElementById('logout').addEventListener('click', e => {
+  e.preventDefault();
+  sessionStorage.removeItem('admin-auth');
+  location.reload();
+});
 </script>
 </body>
 </html>
