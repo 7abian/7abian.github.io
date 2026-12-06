@@ -257,7 +257,8 @@ function updateServiceWorker() {
   const assets = ['styles.css', 'utils.js', 'comments.js', 'analytics.js', 'pwa.js'];
   const hash = crypto.createHash('sha256');
   for (const name of assets) {
-    hash.update(fs.readFileSync(path.join(ROOT, name)));
+    // 统一换行符，保证 Windows 本地与 CI 生成的版本一致
+    hash.update(fs.readFileSync(path.join(ROOT, name), 'utf8').replace(/\r\n/g, '\n'));
   }
   const version = hash.digest('hex').slice(0, 10);
   const swFile = path.join(ROOT, 'service-worker.js');
