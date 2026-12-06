@@ -5,14 +5,43 @@ const analyticsHeaders = (h = {}) => ({ apikey: SUPABASE_ANON_KEY, Authorization
 class Analytics {
   constructor() {
     this.stats = null;
+    this.readStats = null;
     this.titles = {};
   }
 
   async init() {
-    // fetchArticleTitles() 必须先完成 — fetchArticlesStats() 依赖 this.titles
+    // fetchArticleTitles() 必须先完成 — 文章排行依赖 this.titles
     await this.fetchArticleTitles();
-    await this.loadRealTimeStats();
+    await Promise.all([this.loadRealTimeStats(), this.loadReadingStats()]);
     this.renderStats();
+  }
+
+  async loadReadingStats() {
+    const empty = { reads: {}, times: {}, readTotal: 0, timeTotal: 0 };
+    try {
+      const [readsResp, timesResp] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/article_reads?select=path`, { headers: analyticsHeaders() }),
+        fetch(`${SUPABASE_URL}/rest/v1/reading_time?select=path,seconds`, { headers: analyticsHeaders() })
+      ]);
+      const reads = readsResp.ok ? await readsResp.json() : [];
+      const times = timesResp.ok ? await timesResp.json() : [];
+
+      const readMap = {};
+      reads.forEach(r => { readMap[r.path] = (readMap[r.path] || 0) + 1; });
+
+      const timeMap = {};
+      let timeTotal = 0;
+      times.forEach(t => {
+        const s = Number(t.seconds) || 0;
+        timeMap[t.path] = (timeMap[t.path] || 0) + s;
+        timeTotal += s;
+      });
+
+      this.readStats = { reads: readMap, times: timeMap, readTotal: reads.length, timeTotal };
+    } catch (e) {
+      console.warn('Reading stats load error:', e);
+      this.readStats = empty;
+    }
   }
 
   async loadRealTimeStats() {
@@ -76,6 +105,47 @@ class Analytics {
     this.renderWeeklyVisits();
     this.renderArticlesList();
     this.renderDailyChart();
+    this.renderReadingStats();
+  }
+
+  renderReadingStats() {
+    if (!this.readStats) return;
+    const { reads, times, readTotal, timeTotal } = this.readStats;
+    const setText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    setText('reading-total', this.formatDuration(timeTotal));
+    setText('reads-total', this.formatNumber(readTotal));
+    setText('reads-avg', this.formatDuration(readTotal ? Math.round(timeTotal / readTotal) : 0));
+
+    const renderList = (id, map, format) => {
+      const box = document.getElementById(id);
+      if (!box) return;
+      const rows = Object.entries(map)
+        .map(([file, value]) => ({ file, value }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 10);
+      box.innerHTML = rows.length ? rows.map((row, index) => `
+      <div class="article-row">
+        <span style="margin-right:0.75rem;color:var(--muted)">${index + 1}.</span>
+        <span class="article-title">${this.titles[row.file] || row.file}</span>
+        <span class="article-views">${format(row.value)}</span>
+      </div>
+    `).join('') : '<p class="article-views">暂无数据</p>';
+    };
+
+    renderList('reads-list', reads, v => `${this.formatNumber(v)} 次`);
+    renderList('time-list', times, v => this.formatDuration(v));
+  }
+
+  formatDuration(seconds) {
+    if (seconds < 60) return `${seconds} 秒`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} 分钟`;
+    const hours = Math.floor(minutes / 60);
+    return `${hours} 小时 ${minutes % 60} 分钟`;
   }
 
   renderTotalVisits() {

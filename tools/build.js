@@ -4,6 +4,7 @@
 // 用法：node tools/build.js
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 let marked, katex;
 try {
@@ -152,6 +153,8 @@ ${usedMath ? `<link rel="stylesheet" href="${KATEX_CSS}">\n` : ''}<meta property
 <meta property="og:image" content="${BASE}/images/avatar02.jpg">
 <meta name="twitter:card" content="summary">
 <link rel="canonical" href="${esc(url)}">
+<meta property="article:published_time" content="${esc(p.date)}T00:00:00+08:00">
+<meta property="article:modified_time" content="${esc(p.date)}T00:00:00+08:00">
 <script type="application/ld+json">${ld}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <script src="pwa.js" defer></script>
@@ -234,6 +237,37 @@ function applyNav(posts) {
   });
 }
 
+// 给旧 HTML 文章补 article:published_time / modified_time
+function applyArticleMeta(posts) {
+  for (const p of posts) {
+    const file = path.join(ROOT, p.file);
+    if (!fs.existsSync(file)) continue;
+    let html = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    if (html.includes('property="article:published_time"')) continue;
+    const meta = `<meta property="article:published_time" content="${esc(p.date)}T00:00:00+08:00">
+<meta property="article:modified_time" content="${esc(p.date)}T00:00:00+08:00">
+</head>`;
+    html = html.replace('</head>', meta);
+    fs.writeFileSync(file, html);
+  }
+}
+
+// 根据静态资源内容生成 Service Worker 缓存版本，避免手动改版本号
+function updateServiceWorker() {
+  const assets = ['styles.css', 'utils.js', 'comments.js', 'analytics.js', 'pwa.js'];
+  const hash = crypto.createHash('sha256');
+  for (const name of assets) {
+    hash.update(fs.readFileSync(path.join(ROOT, name)));
+  }
+  const version = hash.digest('hex').slice(0, 10);
+  const swFile = path.join(ROOT, 'service-worker.js');
+  const sw = fs.readFileSync(swFile, 'utf8').replace(
+    /const CACHE = '[^']+';/,
+    `const CACHE = 'mrnokk-blog-${version}';`
+  );
+  fs.writeFileSync(swFile, sw);
+}
+
 // ── 主流程 ──
 const mdPosts = readMarkdownPosts();
 const mdFiles = new Set(mdPosts.map(x => x.entry.file));
@@ -271,6 +305,12 @@ fs.writeFileSync(path.join(ROOT, 'posts.json'), JSON.stringify(meta, null, 2) + 
 
 // 生成 prev/next 导航
 applyNav(posts);
+
+// 补全旧文章的发布时间元数据
+applyArticleMeta(posts);
+
+// 更新 Service Worker 缓存版本
+updateServiceWorker();
 
 // ── 1. 生成文章卡片 ──
 const cards = posts.map(p => `    <article onclick="location.href='${esc(p.file)}'">

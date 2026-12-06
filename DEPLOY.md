@@ -29,18 +29,30 @@ git push -u origin main
 
 1. 访问 https://supabase.com/ 创建项目
 2. 在 Supabase SQL Editor 中运行 `supabase_comments.sql`
-3. 修改 `comments.js` 中的 `SUPABASE_URL` 和 `SUPABASE_ANON_KEY`
-4. 每篇文章页面已通过 `<div id="comment-section" data-blog-comments>` 自动加载评论
+3. 运行 `supabase_comments_privacy.sql`（禁止匿名读取评论邮箱）
+4. 修改 `comments.js` 中的 `SUPABASE_URL` 和 `SUPABASE_ANON_KEY`
+5. 每篇文章页面已通过 `<div id="comment-section" data-blog-comments>` 自动加载评论
 
-## 3. 集成 Supabase 访问统计
+## 3. 集成 Supabase 访问与阅读统计
 
 ### 配置步骤
 
 1. 在 Supabase SQL Editor 中运行 `supabase_views.sql`（创建 `page_views` 表和聚合函数）
-2. 修改 `analytics.js` 和 `utils.js` 中的 `SUPABASE_URL` / `SUPABASE_ANON_KEY`（默认已配置）
-3. 管理后台 `admin.html` 自动展示访问统计面板
+2. 运行 `supabase_reading_time.sql`（阅读时长统计）
+3. 运行 `supabase_article_reads.sql`（停留满 2 分钟计一次阅读）
+4. 修改 `analytics.js` 和 `utils.js` 中的 `SUPABASE_URL` / `SUPABASE_ANON_KEY`（默认已配置）
+5. 管理后台 `admin.html` 自动展示访问与阅读数据面板
 
-## 4. 更新联系信息
+## 4. 构建依赖
+
+新建/修改 Markdown 文章或运行构建前：
+
+```bash
+npm install
+node tools/build.js
+```
+
+## 5. 更新联系信息
 
 修改 index.html 中的联系链接：
 

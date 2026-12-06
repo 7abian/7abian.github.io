@@ -380,11 +380,27 @@
   updatePagination();
 
   document.querySelectorAll('.tags-cloud span').forEach(span => {
-    span.addEventListener('click', () => {
+    span.setAttribute('role', 'button');
+    span.setAttribute('tabindex', '0');
+    span.setAttribute('aria-pressed', 'false');
+    const toggleTag = () => {
       const isActive = span.classList.contains('active');
-      document.querySelectorAll('.tags-cloud span').forEach(s => s.classList.remove('active'));
-      if (!isActive) span.classList.add('active');
+      document.querySelectorAll('.tags-cloud span').forEach(s => {
+        s.classList.remove('active');
+        s.setAttribute('aria-pressed', 'false');
+      });
+      if (!isActive) {
+        span.classList.add('active');
+        span.setAttribute('aria-pressed', 'true');
+      }
       filterArticles();
+    };
+    span.addEventListener('click', toggleTag);
+    span.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleTag();
+      }
     });
   });
 
