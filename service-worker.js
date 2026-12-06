@@ -1,4 +1,4 @@
-const CACHE = 'mrnokk-blog-v2';
+const CACHE = 'mrnokk-blog-v3';
 const ASSETS = [
   '/',
   '/index.html',

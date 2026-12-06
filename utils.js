@@ -11,19 +11,12 @@
       headers: { ...headers, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
       body: JSON.stringify({ path })
     });
-    // 读取该文章累计阅读量
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/page_views?select=count&path=eq.${encodeURIComponent(path)}`, { headers });
-    if (resp.ok) {
-      const data = await resp.json();
-      const el = document.getElementById('article-views');
-      if (el && data[0] && data[0].count != null) el.textContent = `阅读 ${data[0].count} 次`;
-    }
   } catch (e) {
     console.warn('Failed to record visit:', e);
   }
 })();
 
-// ── 阅读时长统计：进入文章开始计时（仅页面可见时），离开时上报，显示全站累计阅读时长 ──
+// ── 阅读统计：仅页面可见时计时；停留满 2 分钟计一次阅读；离开时上报阅读时长 ──
 (() => {
   if (!document.querySelector('.post-content')) return;
 
@@ -32,10 +25,15 @@
   const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
   const path = window.location.pathname.split('/').pop() || 'index.html';
   const MAX_SECONDS = 3600; // 单次页面停留最多计入 1 小时，避免挂机刷时长
+  const READ_THRESHOLD = 120; // 停留满 2 分钟计一次阅读
 
   let activeSince = document.visibilityState === 'visible' ? Date.now() : null;
   let totalMs = 0;
   let sentSeconds = 0;
+  let readCounted = false;
+
+  const activeSeconds = () =>
+    Math.floor((totalMs + (activeSince !== null ? Date.now() - activeSince : 0)) / 1000);
 
   const pause = () => {
     if (activeSince !== null) {
@@ -51,16 +49,46 @@
   };
 
   const flush = () => {
-    const elapsed = Math.floor(totalMs / 1000) - sentSeconds;
-    const seconds = Math.min(elapsed, MAX_SECONDS - sentSeconds);
-    if (seconds < 3) return;
-    sentSeconds += seconds;
-    fetch(`${SUPABASE_URL}/rest/v1/reading_time`, {
+    const seconds = Math.min(activeSeconds() - sentSeconds, MAX_SECONDS - sentSeconds);
+    if (seconds >= 3) {
+      sentSeconds += seconds;
+      fetch(`${SUPABASE_URL}/rest/v1/reading_time`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ path, seconds }),
+        keepalive: true
+      }).catch(() => {});
+    }
+    if (!readCounted && activeSeconds() >= READ_THRESHOLD) recordRead();
+  };
+
+  const recordRead = () => {
+    readCounted = true;
+    fetch(`${SUPABASE_URL}/rest/v1/article_reads`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ path, seconds }),
+      body: JSON.stringify({ path }),
       keepalive: true
-    }).catch(() => {});
+    }).then(resp => {
+      if (resp.ok) showReadCount();
+      else readCounted = false;
+    }).catch(() => { readCounted = false; });
+  };
+
+  const showReadCount = async () => {
+    try {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_article_read_count`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_path: path })
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const el = document.getElementById('article-views');
+      if (el && data.count != null) el.textContent = `阅读 ${data.count} 次`;
+    } catch (e) {
+      console.warn('Failed to load read count:', e);
+    }
   };
 
   document.addEventListener('visibilitychange', () => {
@@ -70,6 +98,7 @@
   window.addEventListener('pagehide', () => { pause(); flush(); });
   window.addEventListener('pageshow', () => resume());
   setInterval(flush, 60000);
+  showReadCount();
 
   const formatDuration = s => {
     if (s < 60) return `${s} 秒`;
