@@ -1,12 +1,15 @@
+const SUPABASE_URL = 'https://voumtuvtbrkbdmkqfmzy.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_KO5mI0KB4Ou5uvuTDAjk0A_eU63pJYu';
+const analyticsHeaders = (h = {}) => ({ apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, ...h });
+
 class Analytics {
   constructor() {
     this.stats = null;
     this.titles = {};
-    this.namespace = 'mrnokk-blog';
   }
 
   async init() {
-    // fetchArticleTitles() must complete first — fetchArticlesStats() depends on this.titles
+    // fetchArticleTitles() 必须先完成 — fetchArticlesStats() 依赖 this.titles
     await this.fetchArticleTitles();
     await this.loadRealTimeStats();
     this.renderStats();
@@ -14,76 +17,40 @@ class Analytics {
 
   async loadRealTimeStats() {
     try {
-      const results = await Promise.all([
-        fetch(`https://countapi.mileshilliard.com/api/v1/get/${this.namespace}-total`).then(r => r.json()).catch(() => ({ value: 0 })),
-        this.fetchTodayCount(),
-        this.fetchArticlesStats(),
-        this.fetchDailyStats()
-      ]);
-      
-      const total = parseInt(results[0].value) || 0;
-      const today = results[1];
-      const articles = results[2];
-      const daily = results[3];
-      const weekly = this.calculateWeekly(daily);
-      
-      this.stats = { total, today, weekly, articles, daily };
+      const data = await this.fetchStats();
+      this.stats = {
+        total: data.total || 0,
+        today: data.today || 0,
+        weekly: data.weekly || 0,
+        articles: this.articlesToObject(data.articles || []),
+        daily: this.dailyToObject(data.daily || [])
+      };
     } catch (e) {
       console.warn('Analytics load error:', e);
       this.stats = { total: 0, today: 0, weekly: 0, articles: {}, daily: {} };
     }
   }
 
-  async fetchTodayCount() {
-    const today = new Date().toISOString().split('T')[0];
-    try {
-      const resp = await fetch(`https://countapi.mileshilliard.com/api/v1/get/${this.namespace}-day-${today}`);
-      const data = await resp.json();
-      return parseInt(data.value) || 0;
-    } catch {
-      return 0;
-    }
+  async fetchStats() {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_view_stats`, {
+      method: 'POST',
+      headers: analyticsHeaders({ 'Content-Type': 'application/json' }),
+      body: '{}'
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.json();
   }
 
-  async fetchDailyStats() {
-    const daily = {};
-    const promises = [];
-    
-    for (let i = 13; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
-      
-      promises.push(
-        fetch(`https://countapi.mileshilliard.com/api/v1/get/${this.namespace}-day-${dateStr}`)
-          .then(r => r.json())
-          .then(data => ({ date: dateStr, count: parseInt(data.value) || 0 }))
-          .catch(() => ({ date: dateStr, count: 0 }))
-      );
-    }
-    
-    const results = await Promise.all(promises);
-    results.forEach(r => { daily[r.date] = r.count; });
-    return daily;
+  articlesToObject(arr) {
+    const obj = {};
+    arr.forEach(a => { obj[a.path] = a.count; });
+    return obj;
   }
 
-  async fetchArticlesStats() {
-    const articles = {};
-    // Dynamically discover articles from index.html (populated by fetchArticleTitles)
-    const articleList = Object.keys(this.titles);
-
-    if (!articleList.length) return articles;
-
-    const promises = articleList.map(article =>
-      fetch(`https://countapi.mileshilliard.com/api/v1/get/${this.namespace}-${article}`)
-        .then(r => r.json())
-        .then(data => ({ article, views: parseInt(data.value) || 0 }))
-        .catch(() => ({ article, views: 0 }))
-    );
-
-    const results = await Promise.all(promises);
-    results.forEach(r => { articles[r.article] = r.views; });
-    return articles;
+  dailyToObject(arr) {
+    const obj = {};
+    arr.sort((a, b) => a.date.localeCompare(b.date)).forEach(d => { obj[d.date] = d.count; });
+    return obj;
   }
 
   async fetchArticleTitles() {
@@ -100,48 +67,6 @@ class Analytics {
       });
     } catch (e) {
       console.warn('Failed to fetch article titles:', e);
-    }
-  }
-
-  calculateWeekly(daily) {
-    let total = 0;
-    for (let i = 0; i < 7; i++) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
-      total += daily[dateStr] || 0;
-    }
-    return total;
-  }
-
-  async trackVisit() {
-    const path = window.location.pathname.split('/').pop() || 'index.html';
-    const today = new Date().toISOString().split('T')[0];
-    
-    try {
-      await Promise.all([
-        fetch(`https://countapi.mileshilliard.com/api/v1/hit/${this.namespace}-total`),
-        fetch(`https://countapi.mileshilliard.com/api/v1/hit/${this.namespace}-day-${today}`),
-        fetch(`https://countapi.mileshilliard.com/api/v1/hit/${this.namespace}-${path}`)
-      ]);
-    } catch (e) {
-      console.warn('Failed to track visit:', e);
-    }
-  }
-
-  static async recordVisit() {
-    const namespace = 'mrnokk-blog';
-    const path = window.location.pathname.split('/').pop() || 'index.html';
-    const today = new Date().toISOString().split('T')[0];
-    
-    try {
-      await Promise.all([
-        fetch(`https://countapi.mileshilliard.com/api/v1/hit/${namespace}-total`),
-        fetch(`https://countapi.mileshilliard.com/api/v1/hit/${namespace}-day-${today}`),
-        fetch(`https://countapi.mileshilliard.com/api/v1/hit/${namespace}-${path}`)
-      ]);
-    } catch (e) {
-      console.warn('Failed to record visit:', e);
     }
   }
 
@@ -177,11 +102,11 @@ class Analytics {
   renderArticlesList() {
     const container = document.getElementById('articles-list');
     if (!container || !this.stats?.articles) return;
-    
+
     const articles = Object.entries(this.stats.articles)
       .map(([file, views]) => ({ file, views }))
       .sort((a, b) => b.views - a.views);
-    
+
     container.innerHTML = articles.map((article, index) => `
       <div class="article-row">
         <span style="margin-right:0.75rem;color:var(--muted)">${index + 1}.</span>
@@ -194,64 +119,64 @@ class Analytics {
   renderDailyChart() {
     const canvas = document.getElementById('stats-chart');
     if (!canvas || !this.stats?.daily) return;
-    
+
     const ctx = canvas.getContext('2d');
     const data = Object.entries(this.stats.daily)
       .slice(-14)
       .map(([date, count]) => ({ date, count }));
-    
+
     if (data.length < 2) return;
-    
+
     const width = canvas.width;
     const height = canvas.height;
     const padding = 25;
     const chartWidth = width - padding * 2;
     const chartHeight = height - padding * 2;
-    
+
     ctx.clearRect(0, 0, width, height);
-    
+
     const maxCount = Math.max(...data.map(d => d.count), 1);
     const stepX = chartWidth / (data.length - 1);
-    
+
     ctx.beginPath();
     ctx.moveTo(padding, height - padding - (data[0].count / maxCount) * chartHeight);
-    
+
     data.forEach((d, i) => {
       const x = padding + i * stepX;
       const y = height - padding - (d.count / maxCount) * chartHeight;
       ctx.lineTo(x, y);
     });
-    
+
     ctx.strokeStyle = '#e07b58';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
-    
+
     ctx.lineTo(padding + (data.length - 1) * stepX, height - padding);
     ctx.lineTo(padding, height - padding);
     ctx.closePath();
-    
+
     const gradient = ctx.createLinearGradient(0, padding, 0, height - padding);
     gradient.addColorStop(0, 'rgba(224, 123, 88, 0.3)');
     gradient.addColorStop(1, 'rgba(224, 123, 88, 0)');
     ctx.fillStyle = gradient;
     ctx.fill();
-    
+
     data.forEach((d, i) => {
       const x = padding + i * stepX;
       const y = height - padding - (d.count / maxCount) * chartHeight;
-      
+
       ctx.beginPath();
       ctx.arc(x, y, 4, 0, Math.PI * 2);
       ctx.fillStyle = '#e07b58';
       ctx.fill();
     });
-    
+
     ctx.fillStyle = 'rgba(240, 237, 232, 0.5)';
     ctx.font = '11px -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    
+
     data.forEach((d, i) => {
       if (i % 2 === 0) {
         const x = padding + i * stepX;

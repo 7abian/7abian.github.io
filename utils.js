@@ -1,18 +1,22 @@
 (async () => {
-  const namespace = 'mrnokk-blog';
+  const SUPABASE_URL = 'https://voumtuvtbrkbdmkqfmzy.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_KO5mI0KB4Ou5uvuTDAjk0A_eU63pJYu';
+  const headers = { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` };
   const path = window.location.pathname.split('/').pop() || 'index.html';
-  const today = new Date().toISOString().split('T')[0];
 
   try {
-    const [, , articleResp] = await Promise.all([
-      fetch(`https://countapi.mileshilliard.com/api/v1/hit/${namespace}-total`),
-      fetch(`https://countapi.mileshilliard.com/api/v1/hit/${namespace}-day-${today}`),
-      fetch(`https://countapi.mileshilliard.com/api/v1/hit/${namespace}-${path}`)
-    ]);
-    if (articleResp && articleResp.ok) {
-      const data = await articleResp.json();
+    // 记录一次访问
+    await fetch(`${SUPABASE_URL}/rest/v1/page_views`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ path })
+    });
+    // 读取该文章累计阅读量
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/page_views?select=count&path=eq.${encodeURIComponent(path)}`, { headers });
+    if (resp.ok) {
+      const data = await resp.json();
       const el = document.getElementById('article-views');
-      if (el && data.value) el.textContent = `阅读 ${data.value} 次`;
+      if (el && data[0] && data[0].count != null) el.textContent = `阅读 ${data[0].count} 次`;
     }
   } catch (e) {
     console.warn('Failed to record visit:', e);

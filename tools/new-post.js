@@ -44,7 +44,7 @@ const template = `<!DOCTYPE html>
       <a href="index.html" class="back-btn">← 返回首页</a>
     </div>
     <a href="index.html" class="logo">
-      <img src="images/avatar02.jpg" alt="MRNOKK" class="avatar">
+      <img src="images/avatar02.webp" alt="MRNOKK" class="avatar">
       <span>MRNOKK's Blog</span>
     </a>
   </div>

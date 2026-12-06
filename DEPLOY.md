@@ -32,12 +32,12 @@ git push -u origin main
 3. 修改 `comments.js` 中的 `SUPABASE_URL` 和 `SUPABASE_ANON_KEY`
 4. 每篇文章页面已通过 `<div id="comment-section" data-blog-comments>` 自动加载评论
 
-## 3. 集成 CountAPI 访问统计
+## 3. 集成 Supabase 访问统计
 
 ### 配置步骤
 
-1. 访问统计基于 https://countapi.mileshilliard.com/
-2. 修改 `analytics.js` 和 `utils.js` 中的 namespace（默认 `mrnokk-blog`）
+1. 在 Supabase SQL Editor 中运行 `supabase_views.sql`（创建 `page_views` 表和聚合函数）
+2. 修改 `analytics.js` 和 `utils.js` 中的 `SUPABASE_URL` / `SUPABASE_ANON_KEY`（默认已配置）
 3. 管理后台 `admin.html` 自动展示访问统计面板
 
 ## 4. 更新联系信息
@@ -54,6 +54,6 @@ git push -u origin main
 部署完成后，你的博客将具备：
 - ✅ 自动部署（推送代码即更新）
 - ✅ 评论系统（基于 Supabase）
-- ✅ 访问统计（CountAPI 实时统计）
+- ✅ 访问统计（Supabase 实时统计）
 - ✅ 搜索和标签过滤
 - ✅ 阅读进度条和代码复制
