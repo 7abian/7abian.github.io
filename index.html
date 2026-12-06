@@ -36,6 +36,7 @@
     </div>
     <nav aria-label="主导航">
       <ul>
+        <li><a href="archive.html">归档</a></li>
         <li><a href="about.html">关于</a></li>
         <li><a href="contact.html">联系</a></li>
       </ul>
@@ -263,6 +264,10 @@
     if (!target) return;
 
     const words = ['Hello, World.', 'Stay curious.', 'Hack the planet.', 'Learn. Build. Share.'];
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      target.textContent = words[0];
+      return;
+    }
     let wordIdx = 0, charIndex = 0, deleting = false;
     target.textContent = '';
 

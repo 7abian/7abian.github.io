@@ -20,7 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node tools/build.js
+      - run: npm run check
       - uses: actions/configure-pages@v4
       - name: Stage site files
         run: |

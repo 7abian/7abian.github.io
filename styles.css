@@ -932,3 +932,59 @@ aside { display: flex; flex-direction: column; gap: 1.5rem; }
   .hero { padding: 2.5rem 1rem 1.5rem; }
   .hero h1 { font-size: 1.6rem; }
 }
+
+/* ── POST: TOC / Related ── */
+.post-toc {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.post-toc h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.post-toc ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+.post-toc li { color: var(--muted); }
+.post-toc .toc-level-3 { margin-left: 1rem; font-size: 0.92rem; }
+.post-toc a { color: var(--muted); text-decoration: none; }
+.post-toc a:hover { color: var(--accent); }
+
+.related-posts {
+  margin-top: 2rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+.related-posts h2 { font-size: 1.05rem; margin-bottom: 0.75rem; }
+.related-posts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.related-posts li { display: flex; align-items: baseline; gap: 1rem; }
+.related-posts a { color: var(--text); text-decoration: none; }
+.related-posts a:hover { color: var(--accent); }
+
+/* ── ARCHIVE ── */
+.archive-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.archive-wrap h1 { font-size: 2rem; margin-bottom: 0.35rem; }
+.archive-count { color: var(--muted); margin-bottom: 1.5rem; }
+.archive-year { margin-top: 2rem; }
+.archive-year h2 { font-size: 1.15rem; color: var(--accent); margin-bottom: 0.75rem; }
+.archive-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.archive-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.archive-date { color: var(--muted); font-family: monospace; font-size: 0.85rem; min-width: 3.2rem; }
+.archive-list a { color: var(--text); text-decoration: none; flex: 1; }
+.archive-list a:hover { color: var(--accent); }
+.archive-tag { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

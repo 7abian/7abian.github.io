@@ -3,9 +3,12 @@
   "private": true,
   "scripts": {
     "build": "node tools/build.js",
+    "check": "node tools/build.js && node tools/check.js",
+    "preview": "node tools/build.js && node tools/serve.js",
     "new": "node tools/new-post.js"
   },
   "devDependencies": {
+    "highlight.js": "^11.12.0",
     "katex": "^0.16.22",
     "marked": "^15.0.12"
   }

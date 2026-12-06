@@ -1,7 +1,8 @@
-const CACHE = 'mrnokk-blog-ec5fbb139b';
+const CACHE = 'mrnokk-blog-3c59d636b8';
 const ASSETS = [
   '/',
   '/index.html',
+  '/archive.html',
   '/styles.css',
   '/utils.js',
   '/comments.js',
