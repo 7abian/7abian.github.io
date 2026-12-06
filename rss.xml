@@ -13,7 +13,7 @@
     <link>https://7abian.github.io/post-14.html</link>
     <pubDate>Mon, 07 Dec 2026 00:00:00 +0800</pubDate>
     <description>家用WiFi能够探测房间内的移动物体，但真正决定其能力边界的，是在商业网卡产生的、充满硬件畸变的CSI相位中，能否稳定分离出由人体运动贡献的微小分量。</description>
-    <category>技术</category>
+    <category>网络安全</category>
   </item>
   <item>
     <title>关于密码学中 AES-256-GCM 的算法理解</title>
