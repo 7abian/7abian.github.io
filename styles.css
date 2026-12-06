@@ -666,10 +666,10 @@ aside { display: flex; flex-direction: column; gap: 1.5rem; }
 .tip-box strong { color: #a5b4fc; }
 
 .post-content pre {
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 1.2rem 1.5rem;
+  background: rgba(10, 8, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 1.1rem 1.35rem;
   overflow-x: auto;
   margin: 1.2rem 0;
 }
@@ -681,13 +681,27 @@ aside { display: flex; flex-direction: column; gap: 1.5rem; }
   line-height: 1.7;
 }
 
-.post-content p > code,
-.post-content li > code {
-  background: rgba(255, 255, 255, 0.1);
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  font-size: 0.86rem;
-  color: #fbbf8a;
+/* 行内代码：深色圆角块 + 细边框，突出关键命令/参数 */
+.post-content :not(pre) > code {
+  background: rgba(10, 8, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 0.14em 0.45em;
+  border-radius: 6px;
+  font-size: 0.86em;
+  line-height: 1.5;
+  color: #e8e3f5;
+  overflow-wrap: anywhere;
+}
+
+/* 独立公式：与代码块一致的深色卡片 */
+.post-content .katex-display {
+  background: rgba(10, 8, 26, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 1.1rem 1.35rem;
+  margin: 1.2rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* ── POST: Navigation ── */

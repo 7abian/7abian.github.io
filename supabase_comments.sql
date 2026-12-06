@@ -43,6 +43,9 @@ create policy "Anyone can create comments"
     and (email is null or length(trim(email)) <= 120)
   );
 
+-- 确保匿名访客拥有插入权限（曾执行过 supabase_comments_turnstile.sql 会导致该权限被撤销）
+grant insert on public.comments to anon, authenticated;
+
 -- 可选：如果要人工审核：
 -- 1. 把上面的 "Anyone can create comments" policy 删除或注释掉。
 -- 2. 在 comments.js 里把 COMMENT_STATUS_ON_SUBMIT 改成 'pending'。
