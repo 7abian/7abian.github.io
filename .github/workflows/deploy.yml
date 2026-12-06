@@ -20,14 +20,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check
+      - run: node tools/build.js
       - uses: actions/configure-pages@v4
       - name: Stage site files
         run: |
           mkdir -p _site
           rsync -a \
             --exclude='.git/' --exclude='.github/' --exclude='.claude/' \
-            --exclude='skills/' --exclude='tools/' --exclude='content/' --exclude='supabase/' \
+            --exclude='skills/' --exclude='tools/' --exclude='content/' \
             --exclude='node_modules/' --exclude='_site/' \
             --exclude='*.md' --exclude='*.sql' \
             --exclude='package.json' --exclude='package-lock.json' \

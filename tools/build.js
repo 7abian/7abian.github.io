@@ -6,11 +6,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-let marked, katex, hljs;
+let marked, katex;
 try {
   ({ marked } = require('marked'));
   katex = require('katex');
-  hljs = require('highlight.js');
 } catch (e) {
   console.error('❌ 缺少构建依赖，请先在项目根目录运行：npm install');
   process.exit(1);
@@ -21,9 +20,14 @@ const CONTENT_DIR = path.join(ROOT, 'content');
 const BASE = 'https://7abian.github.io';
 const RECENT_COUNT = 3;
 
-// 自托管，离线阅读时公式与代码样式也能正常显示
-const KATEX_CSS = 'assets/katex/katex.min.css';
-const HIGHLIGHT_CSS = 'assets/highlight-github-dark.css';
+const KATEX_CSS = (() => {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'katex', 'package.json'), 'utf8'));
+    return `https://cdn.jsdelivr.net/npm/katex@${pkg.version}/dist/katex.min.css`;
+  } catch (e) {
+    return 'https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css';
+  }
+})();
 
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -77,52 +81,7 @@ function renderMarkdown(md) {
     const { tex, display } = math[Number(i)];
     return katex.renderToString(tex.trim(), { displayMode: display, throwOnError: false });
   });
-
-  // 代码高亮
-  let usedCode = false;
-  html = html.replace(/<pre><code(?: class="language-([\w+-]+)")?>([\s\S]*?)<\/code><\/pre>/g, (m, lang, code) => {
-    usedCode = true;
-    const decoded = decodeEntities(code);
-    let value;
-    try {
-      value = lang && hljs.getLanguage(lang)
-        ? hljs.highlight(decoded, { language: lang }).value
-        : hljs.highlightAuto(decoded).value;
-    } catch (e) {
-      value = hljs.highlightAuto(decoded).value;
-    }
-    return `<pre><code class="hljs${lang ? ` language-${lang}` : ''}">${value}</code></pre>`;
-  });
-
-  // 标题锚点 + 目录
-  const headings = [];
-  let headingIndex = 0;
-  html = html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (m, level, inner) => {
-    headingIndex++;
-    const id = `sec-${headingIndex}`;
-    const text = decodeEntities(inner.replace(/<[^>]+>/g, '')).trim();
-    headings.push({ level: Number(level), id, text });
-    return `<h${level} id="${id}">${inner}</h${level}>`;
-  });
-
-  let toc = '';
-  if (headings.length >= 2) {
-    toc = `<nav class="post-toc" aria-label="文章目录">
-<h3>目录</h3>
-<ol>
-${headings.map(h => `<li class="toc-level-${h.level}"><a href="#${h.id}">${esc(h.text)}</a></li>`).join('\n')}
-</ol>
-</nav>`;
-  }
-
-  return { html, toc, usedMath: math.length > 0, usedCode };
-}
-
-function decodeEntities(s) {
-  return String(s)
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
-    .replace(/&amp;/g, '&');
+  return { html, usedMath: math.length > 0 };
 }
 
 function readMarkdownPosts() {
@@ -148,8 +107,6 @@ function readMarkdownPosts() {
     const file = path.basename(data.file || `post-${name.replace(/\.md$/i, '')}.html`);
     return {
       body: m[2],
-      draft: data.draft === 'true',
-      future: data.date > localDateString(),
       entry: {
         file,
         title: data.title,
@@ -161,14 +118,8 @@ function readMarkdownPosts() {
   });
 }
 
-function localDateString() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
 // ── 文章页模板 ──
-function postPage(p, rendered, related) {
-  const { html: body, toc, usedMath, usedCode } = rendered;
+function postPage(p, body, usedMath) {
   const desc = `${p.title} — MRNOKK's Blog ${p.tag}文章`;
   const url = `${BASE}/${p.file}`;
   const pagePath = p.file.replace(/\.html$/i, '');
@@ -196,10 +147,9 @@ function postPage(p, rendered, related) {
 <meta property="og:description" content="${esc(p.title + ' — 阅读' + p.tag + '文章，分享成长。')}">
 <meta property="og:type" content="article">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="images/icon-192.png">
 <title>${esc(p.title + " · MRNOKK's Blog")}</title>
 <link rel="stylesheet" href="styles.css">
-${usedMath ? `<link rel="stylesheet" href="${KATEX_CSS}">\n` : ''}${usedCode ? `<link rel="stylesheet" href="${HIGHLIGHT_CSS}">\n` : ''}<meta property="og:url" content="${esc(url)}">
+${usedMath ? `<link rel="stylesheet" href="${KATEX_CSS}">\n` : ''}<meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${BASE}/images/avatar02.jpg">
 <meta name="twitter:card" content="summary">
 <link rel="canonical" href="${esc(url)}">
@@ -237,11 +187,9 @@ ${usedMath ? `<link rel="stylesheet" href="${KATEX_CSS}">\n` : ''}${usedCode ? `
 <span id="article-views">阅读 -- 次</span>
 </div>
 </div>
-${toc}
 <div class="post-content">
 ${body}
 </div>
-${renderRelated(related)}
 <nav class="post-nav" aria-label="文章导航"></nav>
 <div id="comment-section" data-blog-comments data-page-path="${esc(pagePath)}"></div>
 </div>
@@ -253,23 +201,6 @@ ${renderRelated(related)}
 </body>
 </html>
 `;
-}
-
-function relatedPosts(p, posts) {
-  return posts
-    .filter(x => x.file !== p.file)
-    .sort((a, b) => (b.tag === p.tag) - (a.tag === p.tag))
-    .slice(0, 3);
-}
-
-function renderRelated(related) {
-  if (!related || !related.length) return '';
-  return `<aside class="related-posts">
-<h2>相关文章</h2>
-<ul>
-${related.map(r => `<li><a href="${esc(r.file)}">${esc(r.title)}</a><span class="archive-tag">${esc(r.tag)}</span></li>`).join('\n')}
-</ul>
-</aside>`;
 }
 
 function renderNav(prev, next) {
@@ -339,13 +270,8 @@ function updateServiceWorker() {
 }
 
 // ── 主流程 ──
-const allMdPosts = readMarkdownPosts();
-const mdFiles = new Set(allMdPosts.map(x => x.entry.file));
-const mdPosts = allMdPosts.filter(x => !x.draft && !x.future);
-if (mdPosts.length !== allMdPosts.length) {
-  console.log(`ℹ 跳过 ${allMdPosts.length - mdPosts.length} 篇草稿 / 未来日期的文章`);
-}
-
+const mdPosts = readMarkdownPosts();
+const mdFiles = new Set(mdPosts.map(x => x.entry.file));
 let legacy = [];
 try {
   legacy = JSON.parse(fs.readFileSync(path.join(ROOT, 'posts.json'), 'utf8'));
@@ -358,21 +284,19 @@ const posts = [
   ...legacy.filter(p => !mdFiles.has(p.file))
 ];
 
-posts.sort((a, b) => b.date.localeCompare(a.date));
-
-// 渲染 Markdown 文章（相关文章依赖完整列表）
+// 渲染 Markdown 文章
 for (const p of posts) {
   if (!p._md) continue;
-  const rendered = renderMarkdown(p._md);
-  if (!p.excerpt) p.excerpt = excerptFromHtml(rendered.html);
-  fs.writeFileSync(path.join(ROOT, p.file), postPage(p, rendered, relatedPosts(p, posts)));
+  const { html, usedMath } = renderMarkdown(p._md);
+  if (!p.excerpt) p.excerpt = excerptFromHtml(html);
+  fs.writeFileSync(path.join(ROOT, p.file), postPage(p, html, usedMath));
 }
 
-// 文件已不存在的旧条目自动移除（例如删除了对应的 Markdown）
-for (let i = posts.length - 1; i >= 0; i--) {
-  if (!fs.existsSync(path.join(ROOT, posts[i].file))) {
-    console.warn(`⚠ 警告：文章文件 ${posts[i].file} 不存在，已从列表移除（请检查 posts.json / content）`);
-    posts.splice(i, 1);
+posts.sort((a, b) => b.date.localeCompare(a.date));
+
+for (const p of posts) {
+  if (!fs.existsSync(path.join(ROOT, p.file))) {
+    console.warn(`⚠ 警告：文章文件 ${p.file} 不存在，请检查 posts.json / content`);
   }
 }
 
@@ -439,7 +363,6 @@ fs.writeFileSync(path.join(ROOT, 'rss.xml'), rss);
 // ── 5. 生成 sitemap.xml ──
 const urls = [
   { loc: `${BASE}/`, lastmod: posts[0].date, priority: '1.0' },
-  { loc: `${BASE}/archive.html`, lastmod: posts[0].date, priority: '0.6' },
   { loc: `${BASE}/about.html`, lastmod: '2026-05-26', priority: '0.5' },
   { loc: `${BASE}/contact.html`, lastmod: '2026-05-26', priority: '0.5' },
   ...posts.map(p => ({ loc: `${BASE}/${p.file}`, lastmod: p.date, priority: '0.8' }))
@@ -455,70 +378,7 @@ ${urls.map(u => `  <url>
 `;
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), sitemap);
 
-// ── 6. 生成 archive.html ──
-buildArchive(posts);
-
-console.log(`✅ build 完成：${posts.length} 篇文章（${mdPosts.length} 篇来自 Markdown）→ 文章页 + 目录/相关文章 + 导航 + 归档页 + 首页卡片 + 近期文章 + rss.xml + sitemap.xml 已更新`);
-
-function buildArchive(posts) {
-  const years = {};
-  posts.forEach(p => {
-    const year = p.date.slice(0, 4);
-    (years[year] = years[year] || []).push(p);
-  });
-
-  const sections = Object.keys(years).sort((a, b) => b.localeCompare(a)).map(year => `
-<section class="archive-year">
-<h2>${year}</h2>
-<ul class="archive-list">
-${years[year].map(p => `<li><span class="archive-date">${esc(p.date.slice(5))}</span><a href="${esc(p.file)}">${esc(p.title)}</a><span class="archive-tag">${esc(p.tag)}</span></li>`).join('\n')}
-</ul>
-</section>`).join('');
-
-  const html = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="MRNOKK's Blog 文章归档 — 按年份浏览全部文章">
-<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="images/icon-192.png">
-<title>文章归档 · MRNOKK's Blog</title>
-<link rel="stylesheet" href="styles.css">
-<meta property="og:title" content="文章归档 · MRNOKK's Blog">
-<meta property="og:type" content="website">
-<meta property="og:url" content="${BASE}/archive.html">
-<meta name="twitter:card" content="summary">
-<link rel="canonical" href="${BASE}/archive.html">
-<link rel="manifest" href="manifest.webmanifest">
-<script src="pwa.js" defer></script>
-</head>
-<body>
-<header>
-<div class="nav-container">
-<div class="header-left">
-<a href="index.html" class="back-btn">← 返回首页</a>
-</div>
-<a href="index.html" class="logo">
-<img src="images/avatar02.webp" alt="MRNOKK" class="avatar">
-<span>MRNOKK's Blog</span>
-</a>
-</div>
-</header>
-<main class="archive-wrap">
-<h1>文章归档</h1>
-<p class="archive-count">共 ${posts.length} 篇文章</p>
-${sections}
-</main>
-<footer>
-<p>&copy; 2026 MRNOKK's Blog. 用心记录，分享成长。</p>
-</footer>
-<script src="utils.js"></script>
-</body>
-</html>
-`;
-  fs.writeFileSync(path.join(ROOT, 'archive.html'), html);
-}
+console.log(`✅ build 完成：${posts.length} 篇文章（${mdPosts.length} 篇来自 Markdown）→ 文章页 + 导航 + 首页卡片 + 近期文章 + rss.xml + sitemap.xml 已更新`);
 
 function replaceBetween(html, startTag, endTag, content) {
   const start = `<!-- ${startTag} -->`;
