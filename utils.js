@@ -23,21 +23,81 @@
   }
 })();
 
-// 动态计算阅读时间
-const postInfo = document.querySelector('.post-info');
-if (postInfo) {
-  const spans = postInfo.querySelectorAll('span');
-  spans.forEach(span => {
-    if (span.textContent.includes('阅读约')) {
-      const content = document.querySelector('.post-content');
-      if (content) {
-        const chars = content.textContent.replace(/\s+/g, '').length;
-        const minutes = Math.max(1, Math.round(chars / 400));
-        span.textContent = `阅读约 ${minutes} 分钟`;
-      }
+// ── 阅读时长统计：进入文章开始计时（仅页面可见时），离开时上报，显示全站累计阅读时长 ──
+(() => {
+  if (!document.querySelector('.post-content')) return;
+
+  const SUPABASE_URL = 'https://voumtuvtbrkbdmkqfmzy.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_KO5mI0KB4Ou5uvuTDAjk0A_eU63pJYu';
+  const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
+  const path = window.location.pathname.split('/').pop() || 'index.html';
+  const MAX_SECONDS = 3600; // 单次页面停留最多计入 1 小时，避免挂机刷时长
+
+  let activeSince = document.visibilityState === 'visible' ? Date.now() : null;
+  let totalMs = 0;
+  let sentSeconds = 0;
+
+  const pause = () => {
+    if (activeSince !== null) {
+      totalMs += Date.now() - activeSince;
+      activeSince = null;
     }
+  };
+
+  const resume = () => {
+    if (activeSince === null && document.visibilityState === 'visible') {
+      activeSince = Date.now();
+    }
+  };
+
+  const flush = () => {
+    const elapsed = Math.floor(totalMs / 1000) - sentSeconds;
+    const seconds = Math.min(elapsed, MAX_SECONDS - sentSeconds);
+    if (seconds < 3) return;
+    sentSeconds += seconds;
+    fetch(`${SUPABASE_URL}/rest/v1/reading_time`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ path, seconds }),
+      keepalive: true
+    }).catch(() => {});
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resume();
+    else { pause(); flush(); }
   });
-}
+  window.addEventListener('pagehide', () => { pause(); flush(); });
+  window.addEventListener('pageshow', () => resume());
+  setInterval(flush, 60000);
+
+  const formatDuration = s => {
+    if (s < 60) return `${s} 秒`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} 分钟`;
+    const h = Math.floor(m / 60);
+    return `${h} 小时 ${m % 60} 分钟`;
+  };
+
+  (async () => {
+    try {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_article_reading_time`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_path: path })
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const span = [...document.querySelectorAll('.post-info span')]
+        .find(s => s.textContent.includes('阅读约'));
+      if (span && data.seconds != null) {
+        span.textContent = `累计阅读 ${formatDuration(Number(data.seconds))}`;
+      }
+    } catch (e) {
+      console.warn('Failed to load reading time:', e);
+    }
+  })();
+})();
 
 // 阅读进度条
 window.addEventListener('scroll', () => {
